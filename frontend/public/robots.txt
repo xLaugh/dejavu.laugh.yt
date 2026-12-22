@@ -2,6 +2,12 @@
 User-agent: *
 Disallow: /
 
+# Aperçus de lien quand la liste est partagée.
+User-agent: Twitterbot
+User-agent: facebookexternalhit
+User-agent: Discordbot
+Allow: /
+
 # Certains robots d'IA ne lisent que les règles à leur nom.
 User-agent: GPTBot
 User-agent: ChatGPT-User
