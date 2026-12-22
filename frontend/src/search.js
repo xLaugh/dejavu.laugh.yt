@@ -1,6 +1,7 @@
-// Suggestions sans clé. Wikipédia en français traduit le titre cherché, puis :
+// Suggestions sans clé. Wikipédia en français donne les titres français et les films, puis :
 // TVmaze (séries et animes, saisons regroupées), AniList (animes absents de TVmaze, films d'animation)
-// et Wikipédia en anglais (films et affiches).
+// et une seule requête à Wikipédia en anglais pour les affiches et les titres français manquants.
+// Deux appels à Wikipédia par recherche : elle limite les appels rapprochés.
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -23,6 +24,20 @@ export const simplify = (text) =>
 // « Le Roi lion (film, 2019) » → « Le Roi lion ».
 const clean = (title) => title.replace(/ \([^)]*\)$/, '')
 
+const yearOf = (text) => /\b(?:19|20)\d{2}\b/.exec(text ?? '')?.[0]
+
+const SMALL_WORDS = new Set(['le', 'la', 'les', 'l', 'de', 'des', 'du', 'd', 'et', 'un', 'une', 'the', 'a', 'an', 'of', 'and'])
+const words = (text) => simplify(text).split(' ').filter((w) => !SMALL_WORDS.has(w))
+
+// 0 : titre exact, 1 : commence pareil ou contient tous les mots cherchés, 2 : le reste.
+function score(name, term) {
+  if (simplify(name) === term) return 0
+  if (simplify(name).startsWith(term)) return 1
+  const have = new Set(words(name))
+  const wanted = words(term)
+  return wanted.length && wanted.every((w) => have.has(w)) ? 1 : 2
+}
+
 async function wikiQuery(lang, params) {
   const query = new URLSearchParams({ action: 'query', format: 'json', origin: '*', ...params })
   return (await json(`https://${lang}.wikipedia.org/w/api.php?${query}`)).query ?? {}
@@ -33,19 +48,49 @@ async function wiki(lang, params) {
   return Object.values(pages).sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
 }
 
-// Titres français → titres anglais, compris par les autres sources.
-async function translate(query) {
+const POSTERS = { piprop: 'thumbnail', pithumbsize: '460', pilicense: 'any' }
+
+// Une seule recherche française : les titres avec leur nom anglais, et les films.
+async function inFrench(query) {
   const pages = await wiki('fr', {
-    generator: 'search', gsrsearch: query, gsrlimit: '10',
+    generator: 'search', gsrsearch: query, gsrlimit: '50',
     prop: 'langlinks|description', lllang: 'en', lllimit: 'max',
   })
+  const works = pages.filter((p) =>
+    /^(série|mini-série|feuilleton|film|manga|anime|dessin animé|light novel|franchise|long métrage|court métrage)/i.test(p.description ?? '')
+    // Des articles « sur » un film se présentent parfois comme lui.
+    && !/^(Production|Liste|Musique|Distribution) /.test(p.title))
+  const english = (p) => p.langlinks?.[0]['*']
+
+  return {
+    translations: works.filter(english).slice(0, 10).map((p) => ({ fr: clean(p.title), en: clean(english(p)) })),
+    films: works.filter((p) => /^(film|long métrage|court métrage)/i.test(p.description)).map((p) => ({
+      type: 'film',
+      title: clean(p.title),
+      names: english(p) ? [clean(p.title), clean(english(p))] : [clean(p.title)],
+      french: true,
+      page: english(p), // page anglaise, où se trouve l'affiche
+      year: yearOf(p.description),
+      image: '', // sans affiche, le film reste proposé
+    })),
+  }
+}
+
+// Pour une recherche faite en anglais, ou un film sans page française.
+async function englishFilms(query) {
+  const pages = await wiki('en', {
+    generator: 'search', gsrsearch: `${query} film`, gsrlimit: '20', prop: 'pageimages|description', ...POSTERS,
+  })
   return pages
-    .filter((p) => p.langlinks && /^(série|mini-série|feuilleton|film|manga|anime|dessin animé|light novel|franchise)/i.test(p.description ?? ''))
+    // La description d'un film commence par son année : « 2010 film by … ».
+    .filter((p) => p.thumbnail && /^\d{4}\b.*\bfilm\b/i.test(p.description ?? ''))
     .map((p) => ({
-      fr: clean(p.title),
-      en: clean(p.langlinks[0]['*']),
-      page: p.langlinks[0]['*'],
-      film: /^film/i.test(p.description),
+      type: 'film',
+      title: clean(p.title),
+      names: [clean(p.title)],
+      page: p.title,
+      year: p.description.slice(0, 4),
+      image: p.thumbnail.source,
     }))
 }
 
@@ -93,50 +138,45 @@ async function animes(first, second) {
     }))
 }
 
-const POSTERS = { prop: 'pageimages|description', piprop: 'thumbnail', pithumbsize: '460', pilicense: 'any' }
-
-function film(page) {
-  // La description d'un film commence par son année : « 2010 film by … ».
-  if (!page.thumbnail || !/^\d{4}\b.*\bfilm\b/i.test(page.description ?? '')) return []
-  const title = clean(page.title)
-  return [{ type: 'film', title, names: [title], page: page.title, year: page.description.slice(0, 4), image: page.thumbnail.source }]
-}
-
-// Une seule requête : Wikipédia limite les appels rapprochés.
-async function films(query, translations) {
-  const titles = translations.filter((t) => t.film).slice(0, 8).map((t) => t.page)
-  if (!titles.length) {
-    return (await wiki('en', { generator: 'search', gsrsearch: `${query} film`, gsrlimit: '10', ...POSTERS })).flatMap(film)
-  }
-  const pages = await wiki('en', { titles: titles.join('|'), ...POSTERS })
-  return pages.sort((a, b) => titles.indexOf(a.title) - titles.indexOf(b.title)).flatMap(film)
-}
-
 // Nature attendue de la page anglaise, et précisions à essayer quand le nom seul est ambigu.
 const KINDS = { anime: /manga|anime|television|series|novel|franchise/i, serie: /television|series|manga|novel|franchise/i, film: /film/i }
 const VARIANTS = { anime: [' (TV series)', ' (manga)'], serie: [' (TV series)'], film: [' (film)'] }
 
-// Met le titre français sur chaque suggestion : page Wikipédia anglaise (redirections comprises) → lien français.
-export async function frenchTitles(list) {
+// Complète les suggestions retenues avec les pages Wikipédia anglaises (redirections comprises) :
+// l'affiche des films trouvés en français, le titre français des autres.
+export async function complete(list) {
+  for (const s of list) s.originals = [...s.names]
+  const films = list.filter((s) => s.french && s.page)
+  const others = list.filter((s) => !s.french)
   const plain = (s) => (s.page ? [s.page] : s.originals)
   const precise = (s) => plain(s).flatMap((name) => VARIANTS[s.type].map((v) => name + v))
-  for (const s of list) s.originals = [...s.names]
 
-  // Une seule requête, limitée à 50 titres : les noms seuls passent en premier.
-  const titles = [...new Set([...list.flatMap(plain), ...list.flatMap(precise)])]
+  // Une seule requête, limitée à 50 titres : les noms sûrs passent en premier.
+  const titles = [...new Set([...films.map((s) => s.page), ...others.flatMap(plain), ...others.flatMap(precise)])]
     .filter((name) => !/[|#<>[\]{}]/.test(name))
     .slice(0, 50)
   if (!titles.length) return
   const { pages = {}, normalized = [], redirects = [] } = await wikiQuery('en', {
-    titles: titles.join('|'), redirects: '1', prop: 'langlinks|description', lllang: 'fr', lllimit: 'max',
+    titles: titles.join('|'), redirects: '1', prop: 'langlinks|description|pageimages',
+    lllang: 'fr', lllimit: 'max', ...POSTERS,
   })
   const moved = new Map([...normalized, ...redirects].map((r) => [r.from, r.to]))
   const byTitle = new Map(Object.values(pages).map((p) => [p.title, p]))
+  const follow = (name) => {
+    let target = name
+    for (let hop = 0; hop < 3 && moved.has(target); hop++) target = moved.get(target)
+    return target
+  }
 
-  for (const s of list) {
+  for (const s of films) {
+    const page = byTitle.get(follow(s.page))
+    s.image = page?.thumbnail?.source ?? ''
+    s.year ??= yearOf(page?.description)
+  }
+
+  for (const s of others) {
     for (const name of [...plain(s), ...precise(s)]) {
-      let target = name
-      for (let hop = 0; hop < 3 && moved.has(target); hop++) target = moved.get(target)
+      const target = follow(name)
       const page = byTitle.get(target)
       const french = page?.langlinks?.[0]['*']
       const description = page?.description ?? ''
@@ -154,7 +194,7 @@ export async function frenchTitles(list) {
   }
 }
 
-// Évite de réinterroger les sources pour un titre déjà cherché : elles limitent le nombre d'appels.
+// Évite de réinterroger les sources pour un titre déjà cherché.
 const cache = new Map()
 
 export async function suggest(query) {
@@ -162,7 +202,8 @@ export async function suggest(query) {
   if (cache.has(wanted)) return cache.get(wanted)
 
   let partial = false
-  const translations = await translate(query).catch(() => ((partial = true), []))
+  const { translations, films } = await inFrench(query)
+    .catch(() => ((partial = true), { translations: [], films: [] }))
   const french = new Map()
   for (const t of translations) if (!french.has(simplify(t.en))) french.set(simplify(t.en), t.fr)
 
@@ -172,31 +213,36 @@ export async function suggest(query) {
     .map((t) => t.en)
     .filter((en) => simplify(en) !== wanted))].slice(0, 2)
 
+  const found = films.some((f) => f.names.some((n) => score(n, wanted) < 2))
   const answers = await Promise.allSettled([
     Promise.all([query, ...extra].map(shows)).then((lists) => lists.flat()),
     animes(query, extra[0] ?? query),
-    films(query, translations),
+    found ? films : englishFilms(query).then((more) => [...films, ...more]),
   ])
   const lists = answers.map((a) => (a.status === 'fulfilled' ? a.value : []))
   partial ||= answers.some((a) => a.status === 'rejected')
-  if (answers.every((a) => a.status === 'rejected')) throw new Error('Aucune source ne répond')
+  if (partial && !lists.flat().length) throw new Error('Aucune source ne répond')
 
-  // Retire les doublons, TVmaze d'abord : c'est lui qui connaît les saisons.
+  // Retire les doublons : TVmaze d'abord (il connaît les saisons), puis Wikipédia (titres français), puis AniList.
   const seen = new Set()
-  const [fromShows, fromAnimes, fromFilms] = lists.map((list, source) => list.filter((s) => {
-    const keys = source === 0
+  const keep = (list, isShow) => list.filter((s) => {
+    const keys = isShow
       ? [`id ${s.tvmaze}`, ...s.names.map((n) => `${s.type} ${simplify(n)}`)]
       : s.names.map((n) => `${s.type} ${simplify(n)}${s.type === 'film' ? ' ' + s.year : ''}`)
     // Le même anime porte parfois un nom plus long sur AniList (« Demon Slayer: Kimetsu no Yaiba »).
-    const twin = source === 1 && s.type === 'anime' && lists[0].some((t) => t.type === 'anime' && t.year === s.year
+    const twin = !isShow && s.type === 'anime' && lists[0].some((t) => t.type === 'anime' && t.year === s.year
       && s.names.some((n) => simplify(n).startsWith(simplify(t.names[0]) + ' ')))
-    const known = source === 0 ? seen.has(keys[0]) : twin || keys.some((k) => seen.has(k))
+    const known = isShow ? seen.has(keys[0]) : twin || keys.some((k) => seen.has(k))
     if (!known) keys.forEach((k) => seen.add(k))
     return !known
-  }))
+  })
+  const fromShows = keep(lists[0], true)
+  const fromFilms = keep(lists[2], false)
+  const fromAnimes = keep(lists[1], false)
 
-  // Titre français à l'affichage quand Wikipédia le connaît.
+  // Titre français à l'affichage quand la recherche française le connaît.
   for (const s of [...fromShows, ...fromAnimes, ...fromFilms]) {
+    if (s.french) continue
     const name = s.names.map((n) => french.get(simplify(n))).find(Boolean)
     if (name) {
       if (simplify(name) !== simplify(s.title)) s.original = s.title
@@ -206,23 +252,21 @@ export async function suggest(query) {
   }
 
   const terms = [wanted, ...extra.map(simplify)]
-  // 0 : titre exact, 1 : commence pareil, 2 : le reste.
-  const rank = (s) => Math.min(...s.names.flatMap((n) => terms.map((t) =>
-    simplify(n) === t ? 0 : simplify(n).startsWith(t) ? 1 : 2)))
+  const rank = (s) => Math.min(...s.names.flatMap((n) => terms.map((t) => score(n, t))))
 
   // Un résultat de chaque source à tour de rôle, puis les meilleurs d'abord.
   const mixed = []
-  for (let i = 0; i < 20; i++) for (const list of [fromShows, fromAnimes, fromFilms]) if (list[i]) mixed.push(list[i])
+  for (let i = 0; i < 40; i++) for (const list of [fromShows, fromAnimes, fromFilms]) if (list[i]) mixed.push({ ...list[i] })
   const close = mixed.some((s) => rank(s) < 2)
-  const found = mixed
+  const best = mixed
     // Séries et films ramènent des titres sans rapport : on les écarte s'il y a de vraies correspondances.
     .filter((s) => !(close && s.type !== 'anime' && rank(s) === 2))
     .sort((a, b) => rank(a) - rank(b))
-    .slice(0, 8)
+    .slice(0, 24) // assez pour une saga complète, la liste défile
 
-  await frenchTitles(found).catch(() => (partial = true))
-  if (!partial) cache.set(wanted, found)
-  return Object.assign([...found], { partial })
+  await complete(best).catch(() => (partial = true))
+  if (!partial) cache.set(wanted, best)
+  return Object.assign([...best], { partial })
 }
 
 // Saisons d'une fiche déjà enregistrée, retrouvée d'après son titre (français ou anglais).

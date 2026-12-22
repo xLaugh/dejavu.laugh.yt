@@ -228,7 +228,10 @@ async function remove() {
             @mouseenter="active = index"
             @click="pick(suggestion)"
           >
-            <img :src="suggestion.image" alt="" class="h-18 w-12 flex-none rounded object-cover">
+            <img v-if="suggestion.image" :src="suggestion.image" alt="" loading="lazy" class="h-18 w-12 flex-none rounded object-cover">
+            <span v-else class="grid h-18 w-12 flex-none place-items-center rounded bg-raised font-title uppercase text-muted" aria-hidden="true">
+              {{ suggestion.title.slice(0, 2) }}
+            </span>
             <span class="min-w-0">
               <span class="block font-bold wrap-anywhere">{{ suggestion.title }}</span>
               <span class="block text-sm text-muted">
