@@ -1,11 +1,16 @@
 <script setup>
-import { nextTick, onUnmounted, reactive, ref } from 'vue'
+import { computed, nextTick, onUnmounted, reactive, ref } from 'vue'
 import { api } from '../api.js'
-import { shrink, suggest } from '../images.js'
+import { shrink } from '../images.js'
+import { seasonsOf, simplify, suggest } from '../search.js'
 import BaseDialog from './BaseDialog.vue'
 import StarInput from './StarInput.vue'
 
-const props = defineProps({ item: { type: Object, default: null } })
+const props = defineProps({
+  item: { type: Object, default: null },
+  // Toute la liste, pour ne pas créer deux fois la même fiche.
+  items: { type: Array, default: () => [] },
+})
 const emit = defineEmits(['close', 'saved', 'deleted'])
 
 const TYPES = [['anime', 'Anime'], ['serie', 'Série'], ['film', 'Film']]
@@ -16,8 +21,16 @@ const form = reactive({
   type: props.item?.type ?? 'anime',
   stars: props.item?.stars ?? 0,
   versions: [...(props.item?.versions ?? [])],
+  seasons: [...(props.item?.seasons ?? [])],
   image: props.item?.image ?? '',
 })
+// En ajout : fiche déjà présente que l'on complète au lieu d'en créer une seconde.
+const existing = ref(null)
+const known = ref(0) // nombre de saisons connues pour le titre choisi
+const years = ref({})
+const seasonCount = computed(() => Math.max(1, known.value, ...form.seasons))
+const allChecked = computed(() => form.seasons.length === seasonCount.value)
+let seasonTicket = 0
 const link = ref(form.image.startsWith('https://') ? form.image : '')
 const error = ref('')
 const suggestions = ref([])
@@ -43,7 +56,10 @@ function closeList() {
 // Suggestions pendant la frappe, après une courte pause.
 function typed() {
   closeList()
-  if (form.title.trim().length >= 2) timer = setTimeout(search, 400)
+  // Le titre change : on ne complète plus la fiche trouvée, et ses saisons ne valent plus.
+  if (existing.value) release()
+  forgetSeasons()
+  if (form.title.trim().length >= 2) timer = setTimeout(search, 500)
 }
 
 async function search() {
@@ -66,12 +82,48 @@ async function search() {
   }
 }
 
-// Un choix remplit le titre, la catégorie et l'affiche.
-function pick(suggestion) {
+function forgetSeasons() {
+  seasonTicket++
+  known.value = 0
+  years.value = {}
+}
+
+function release() {
+  existing.value = null
+  Object.assign(form, { stars: 0, versions: [], seasons: [] })
+  choose('')
+}
+
+// Un choix remplit le titre, la catégorie et l'affiche, puis propose les saisons.
+async function pick(suggestion) {
   closeList()
+  forgetSeasons()
+  if (existing.value) release()
   form.title = suggestion.title.slice(0, 200)
   form.type = suggestion.type
-  choose(suggestion.image)
+  const same = !props.item && props.items.find((i) => i.type === suggestion.type && simplify(i.title) === simplify(form.title))
+  if (same) {
+    existing.value = same
+    Object.assign(form, { stars: same.stars, versions: [...same.versions], seasons: [...same.seasons] })
+  } else if (!props.item) {
+    form.seasons = []
+  }
+  choose(same?.image || suggestion.image)
+
+  if (!suggestion.tvmaze) return
+  const ticket = seasonTicket
+  try {
+    const list = await seasonsOf(suggestion.tvmaze)
+    if (ticket !== seasonTicket) return
+    known.value = Math.max(0, ...list.map((s) => s.number))
+    years.value = Object.fromEntries(list.map((s) => [s.number, s.year]))
+  } catch {
+    // Sans réponse, les saisons s'ajoutent à la main.
+  }
+}
+
+function toggleAll() {
+  form.seasons = allChecked.value ? [] : Array.from({ length: seasonCount.value }, (_, i) => i + 1)
 }
 
 async function keys(event) {
@@ -106,9 +158,10 @@ async function pickFile(event) {
 }
 
 async function save() {
-  const id = props.item?.id ?? Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+  const current = props.item ?? existing.value
+  const id = current?.id ?? Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
   try {
-    emit('saved', await api('PUT', '/items/' + id, { ...form, added: props.item?.added }))
+    emit('saved', await api('PUT', '/items/' + id, { ...form, added: current?.added }))
   } catch (e) {
     error.value = 'Non enregistré. ' + e.message
   }
@@ -151,7 +204,7 @@ async function remove() {
           <li
             v-for="(suggestion, index) in suggestions"
             :id="'suggestion-' + index"
-            :key="suggestion.type + suggestion.image"
+            :key="suggestion.type + suggestion.title + suggestion.image"
             role="option"
             :aria-selected="active === index"
             class="flex cursor-pointer items-center gap-3 p-2"
@@ -168,6 +221,9 @@ async function remove() {
             </span>
           </li>
         </ul>
+        <p v-if="existing" class="mt-2 text-sm text-accent" role="status">
+          Déjà dans ta liste : tu complètes la fiche existante.
+        </p>
       </div>
 
       <fieldset>
@@ -177,6 +233,18 @@ async function remove() {
             <input v-model="form.type" type="radio" name="type" :value="value" class="peer sr-only">
             <span class="chip">{{ name }}</span>
           </label>
+        </div>
+      </fieldset>
+
+      <fieldset v-if="form.type !== 'film'">
+        <legend class="label">Saisons regardées</legend>
+        <div class="flex flex-wrap gap-2">
+          <label v-for="n in seasonCount" :key="n" :title="years[n] ? `Saison ${n} (${years[n]})` : `Saison ${n}`">
+            <input v-model="form.seasons" type="checkbox" name="seasons" :value="n" class="peer sr-only" :aria-label="`Saison ${n}`">
+            <span class="chip tabular-nums">S{{ n }}</span>
+          </label>
+          <button v-if="seasonCount > 2" type="button" class="btn" @click="toggleAll">{{ allChecked ? 'Aucune' : 'Toutes' }}</button>
+          <button v-if="seasonCount < 99" type="button" class="btn" @click="known = seasonCount + 1">+ Saison</button>
         </div>
       </fieldset>
 

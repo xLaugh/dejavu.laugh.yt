@@ -192,5 +192,5 @@ onUnmounted(() => document.removeEventListener('visibilitychange', onVisible))
     @changed="passwordChanged"
     @logout="logout"
   />
-  <ItemEditor v-if="editing !== undefined" :item="editing" @close="editing = undefined" @saved="saved" @deleted="deleted" />
+  <ItemEditor v-if="editing !== undefined" :item="editing" :items="page.items" @close="editing = undefined" @saved="saved" @deleted="deleted" />
 </template>

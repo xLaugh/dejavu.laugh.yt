@@ -102,6 +102,12 @@ test('lecture publique, modifications réservées au propriétaire', async (t) =
   assert.deepStrictEqual(items.map((i) => [i.title, i.stars, i.versions, i.image]), [['Déjà là ★', 5, ['VF'], '']])
   assert.strictEqual(typeof items[0].added, 'number')
 
+  // Saisons : triées, sans doublon, ignorées pour un film.
+  const serie = { ...fiche, type: 'anime', seasons: [3, 1, 3, 0, 100, 'x', 2] }
+  assert.deepStrictEqual((await (await appel('PUT', '/api/items/a', serie, cookie)).json()).seasons, [1, 2, 3])
+  assert.deepStrictEqual((await (await appel('GET', '/api/page')).json()).items[0].seasons, [1, 2, 3])
+  assert.deepStrictEqual((await (await appel('PUT', '/api/items/a', { ...serie, type: 'film' }, cookie)).json()).seasons, [])
+
   const photo = 'data:image/jpeg;base64,AAAA'
   assert.strictEqual((await appel('PUT', '/api/photo', { photo }, cookie)).status, 200)
   assert.strictEqual((await (await appel('GET', '/api/page')).json()).photo, photo)
@@ -116,6 +122,11 @@ test('lecture publique, modifications réservées au propriétaire', async (t) =
   assert.match(docker(['exec', name, 'php', 'bin/migrer.php']), /demi-étoiles/)
   assert.strictEqual(docker(['exec', name, 'php', 'bin/migrer.php']), '')
   assert.strictEqual((await (await appel('GET', '/api/page')).json()).items[0].stars, 4)
+
+  // Une base d'avant les saisons reçoit la colonne.
+  docker(['exec', name + '-db', 'mariadb', '-u', 'dejavu', `-p${secret}`, 'dejavu', '-e', 'ALTER TABLE items DROP COLUMN seasons'])
+  assert.match(docker(['exec', name, 'php', 'bin/migrer.php']), /saisons/)
+  assert.deepStrictEqual((await (await appel('GET', '/api/page')).json()).items[0].seasons, [])
   assert.strictEqual((await appel('DELETE', '/api/items/a', null, cookie)).status, 200)
 
   await appel('POST', '/api/deconnexion', {}, cookie)

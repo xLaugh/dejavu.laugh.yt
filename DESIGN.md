@@ -20,6 +20,6 @@ Titres en Barlow Condensed 700, texte en Barlow.
 - Animations sur `transform` et `opacity`, coupées si le système demande moins de mouvement.
 
 ## Règles
-- Fiche : affiche, titre, étoiles sur 5 (demi-étoiles comprises), catégorie et version (VF, VOSTFR, VO).
+- Fiche : affiche, titre, étoiles sur 5 (demi-étoiles comprises), catégorie, version (VF, VOSTFR, VO) et saisons regardées. Une fiche par œuvre, pas par saison.
 - Deux colonnes sous 560px, remplissage automatique au-delà.
 - Focus visible, contrôles de 40px.

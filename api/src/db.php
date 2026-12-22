@@ -40,12 +40,20 @@ function nettoyerFiche(string $id, array $donnees): ?array
     $etoiles = is_numeric($donnees['stars'] ?? null) ? round((float) $donnees['stars'] * 2) / 2 : 0.0;
     $ajout = is_numeric($donnees['added'] ?? null) ? (int) $donnees['added'] : (int) (microtime(true) * 1000);
 
+    // Saisons regardées : numéros de 1 à 99, sans doublon. Un film n'en a pas.
+    $saisons = [];
+    if ($type !== 'film' && is_array($donnees['seasons'] ?? null)) {
+        $saisons = array_values(array_unique(array_filter($donnees['seasons'], fn ($s) => is_int($s) && $s >= 1 && $s <= 99)));
+        sort($saisons);
+    }
+
     return [
         'id' => $id,
         'title' => $titre,
         'type' => $type,
         'stars' => min(5.0, max(0.0, $etoiles)),
         'versions' => array_values(array_filter(['VF', 'VOSTFR', 'VO'], fn ($v) => in_array($v, $versions, true))),
+        'seasons' => $saisons,
         'image' => imageValide($donnees['image'] ?? ''),
         'added' => $ajout,
     ];
@@ -53,11 +61,15 @@ function nettoyerFiche(string $id, array $donnees): ?array
 
 function enregistrerFiche(array $fiche): void
 {
-    db()->prepare('INSERT INTO items (id, title, type, stars, versions, image, added)
-        VALUES (:id, :title, :type, :stars, :versions, :image, :added)
+    db()->prepare('INSERT INTO items (id, title, type, stars, versions, seasons, image, added)
+        VALUES (:id, :title, :type, :stars, :versions, :seasons, :image, :added)
         ON DUPLICATE KEY UPDATE title = VALUES(title), type = VALUES(type), stars = VALUES(stars),
-            versions = VALUES(versions), image = VALUES(image)')
-        ->execute([...$fiche, 'versions' => implode(',', $fiche['versions'])]);
+            versions = VALUES(versions), seasons = VALUES(seasons), image = VALUES(image)')
+        ->execute([
+            ...$fiche,
+            'versions' => implode(',', $fiche['versions']),
+            'seasons' => implode(',', $fiche['seasons']),
+        ]);
 }
 
 function toutesLesFiches(): array
@@ -68,6 +80,7 @@ function toutesLesFiches(): array
             ...$f,
             'stars' => (float) $f['stars'],
             'versions' => $f['versions'] === '' ? [] : explode(',', $f['versions']),
+            'seasons' => $f['seasons'] === '' ? [] : array_map(intval(...), explode(',', $f['seasons'])),
         ],
         db()->query('SELECT * FROM items ORDER BY added DESC')->fetchAll(),
     );

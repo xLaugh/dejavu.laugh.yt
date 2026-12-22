@@ -5,6 +5,7 @@ CREATE TABLE items (
     type     ENUM('anime', 'serie', 'film') NOT NULL,
     stars    DECIMAL(2, 1) NOT NULL,
     versions VARCHAR(20) NOT NULL,
+    seasons  VARCHAR(300) NOT NULL DEFAULT '',
     image    MEDIUMTEXT NOT NULL,
     added    BIGINT NOT NULL
 ) CHARACTER SET utf8mb4;

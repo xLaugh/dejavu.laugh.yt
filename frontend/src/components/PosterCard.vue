@@ -8,6 +8,19 @@ defineProps({
 })
 const emit = defineEmits(['open'])
 const TYPES = { anime: 'Anime', serie: 'Série', film: 'Film' }
+
+// [1, 2, 3, 5] → « Saisons 1 à 3, 5 ».
+function seasonsText(list = []) {
+  if (!list.length) return ''
+  const parts = []
+  for (let start = 0, end = 0; start < list.length; start = end + 1) {
+    end = start
+    while (list[end + 1] === list[end] + 1) end++
+    if (end - start >= 2) parts.push(`${list[start]} à ${list[end]}`)
+    else parts.push(...list.slice(start, end + 1))
+  }
+  return (list.length > 1 ? 'Saisons ' : 'Saison ') + parts.join(', ')
+}
 </script>
 
 <template>
@@ -42,5 +55,6 @@ const TYPES = { anime: 'Anime', serie: 'Série', film: 'Film' }
       </span>
     </span>
     <span class="block text-sm text-muted">{{ [TYPES[item.type], item.versions.join(' + ')].filter(Boolean).join(' · ') }}</span>
+    <span v-if="item.seasons?.length" class="block text-sm text-muted">{{ seasonsText(item.seasons) }}</span>
   </component>
 </template>
