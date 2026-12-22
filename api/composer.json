@@ -1,0 +1,16 @@
+{
+  "name": "laugh/deja-vu",
+  "description": "API de Déjà Vu",
+  "type": "project",
+  "require": {
+    "php": ">=8.6",
+    "ext-mbstring": "*",
+    "ext-pdo_mysql": "*",
+    "slim/psr7": "^1.7",
+    "slim/slim": "^4.14"
+  },
+  "config": {
+    "platform": { "php": "8.6.0", "ext-mbstring": "8.6.0", "ext-pdo_mysql": "8.6.0" },
+    "sort-packages": true
+  }
+}

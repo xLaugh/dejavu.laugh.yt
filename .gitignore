@@ -1,0 +1,10 @@
+# Mot de passe de la base et anciennes données : ne pas publier.
+.env
+data/
+node_modules/
+dist/
+vendor/
+sauvegarde.sql
+# Ancienne version et réglages locaux des outils.
+ancien-node/
+.claude/

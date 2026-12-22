@@ -1,0 +1,9 @@
+.env
+data
+ancien-node
+**/node_modules
+**/dist
+**/vendor
+.claude
+test
+*.md

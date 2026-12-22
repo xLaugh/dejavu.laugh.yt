@@ -1,0 +1,44 @@
+# Avant le premier lancement : copier .env.example en .env et y mettre un mot de passe pour la base.
+# Lancer           : docker compose up -d --build
+# Créer son compte : docker compose exec deja-vu php bin/compte.php
+# Arrêter          : docker compose down        (ajouter -v efface aussi la base !)
+services:
+  deja-vu:
+    build: .
+    image: deja-vu
+    ports:
+      # Ce PC seulement. Pour le téléphone sur le même Wi-Fi, mettre "4321:8080".
+      - "127.0.0.1:4321:8080"
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?Crée le fichier .env à partir de .env.example}
+      # Sert une seule fois, tant qu'aucun compte n'existe. Vide : créer le compte avec bin/compte.php.
+      MOT_DE_PASSE_INITIAL: ${MOT_DE_PASSE_INITIAL:-}
+      # Mettre "1" derrière un proxy HTTPS (mise en ligne).
+      PROXY: "0"
+    volumes:
+      - sessions:/var/www/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    # Dernière version à support long. Aucun port publié : seul le site y accède.
+    image: mariadb:12.3
+    environment:
+      MARIADB_DATABASE: dejavu
+      MARIADB_USER: dejavu
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Crée le fichier .env à partir de .env.example}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - base:/var/lib/mysql
+      - ./docker/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  base:
+  sessions:

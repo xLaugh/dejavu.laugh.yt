@@ -1,0 +1,114 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-bg: #000;
+  --color-surface: #17181c;
+  --color-raised: #23252b;
+  --color-fg: #f4f4f5;
+  --color-muted: #a5a7b0;
+  --color-line: #6b6e7a;
+  --color-accent: #ff6a1a;
+  --color-accent-hover: #ff8a47;
+  --color-danger: #ff8a80;
+  --font-sans: 'Barlow', sans-serif;
+  --font-title: 'Barlow Condensed', sans-serif;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  :root { color-scheme: dark; scroll-behavior: smooth; }
+  body { @apply bg-bg font-sans text-fg; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
+  dialog[open] { animation: dialog-in 0.25s var(--ease-out); }
+}
+
+@layer components {
+  .btn { @apply inline-flex whitespace-nowrap min-h-10 cursor-pointer items-center justify-center rounded-full border-2 border-line bg-bg px-4 text-sm font-bold uppercase transition hover:border-fg active:scale-95 disabled:cursor-wait disabled:opacity-50; }
+  .btn-primary { @apply border-accent bg-accent text-black hover:border-accent-hover hover:bg-accent-hover; }
+  .input { @apply min-h-10 w-full rounded-lg border border-line bg-bg px-3 text-fg; }
+  .label { @apply mb-1 block p-0 text-sm text-muted; }
+  .chip { @apply block cursor-pointer rounded-full border border-line px-4 py-2 transition peer-checked:border-accent peer-checked:bg-accent peer-checked:font-bold peer-checked:text-black peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent; }
+  .error { @apply text-danger empty:hidden; }
+
+  /* Signature « déjà vu » : des copies fantômes qui rejoignent l'original. */
+  .echo { position: relative; display: inline-block; }
+  .echo-ghost {
+    position: absolute;
+    inset: 0;
+    color: transparent;
+    -webkit-text-stroke: 1px var(--color-accent);
+    pointer-events: none;
+    animation: echo-left 1.4s var(--ease-out) 0.2s both;
+  }
+  .echo-ghost * { color: transparent; }
+  .echo-ghost + .echo-ghost { animation-name: echo-right; }
+  .echo:hover .echo-ghost { animation-name: echo-left-again; animation-delay: 0s; }
+  .echo:hover .echo-ghost + .echo-ghost { animation-name: echo-right-again; }
+
+  .ring-echo {
+    position: absolute;
+    inset: 0;
+    border: 2px solid var(--color-accent);
+    border-radius: 50%;
+    animation: ring-out 1.8s var(--ease-out) 0.35s both;
+  }
+  .avatar:hover .ring-echo { animation-name: ring-out-again; }
+  .pop { animation: pop 0.7s var(--ease-out) both; }
+  .rise { animation: rise 0.7s var(--ease-out) both; }
+  .nudge { display: inline-block; animation: nudge 1.2s ease-in-out 1.6s 3; }
+
+  .backdrop { opacity: 0.32; mask-image: linear-gradient(to bottom, #000 30%, transparent); }
+  .drift { filter: blur(6px); animation: drift 26s ease-in-out infinite alternate, fade 1.2s ease-out; }
+
+  .reveal {
+    opacity: 0;
+    transform: translateY(32px) scale(0.95);
+    transition: opacity 0.6s var(--ease-out) var(--delay, 0ms), transform 0.6s var(--ease-out) var(--delay, 0ms);
+  }
+  .reveal.is-in { opacity: 1; transform: none; }
+  .reveal .star { display: inline-block; opacity: 0; transform: scale(0.3) rotate(-60deg); }
+  .reveal.is-in .star {
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.25s var(--ease-out), transform 0.4s var(--ease-out);
+    transition-delay: calc(var(--delay, 0ms) + 200ms + var(--i) * 70ms);
+  }
+}
+
+/* Le profil s'efface en douceur quand on descend (navigateurs compatibles). */
+@supports (animation-timeline: view()) {
+  .hero-exit {
+    animation-name: hero-exit;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: view();
+    animation-range: exit 0% exit 75%;
+  }
+}
+
+@keyframes echo-left { from { transform: translate(-0.3em, 0.06em); opacity: 0.9; } to { transform: none; opacity: 0; } }
+@keyframes echo-right { from { transform: translate(0.3em, -0.06em); opacity: 0.9; } to { transform: none; opacity: 0; } }
+@keyframes echo-left-again { from { transform: translate(-0.18em, 0.04em); opacity: 0.9; } to { transform: none; opacity: 0; } }
+@keyframes echo-right-again { from { transform: translate(0.18em, -0.04em); opacity: 0.9; } to { transform: none; opacity: 0; } }
+@keyframes ring-out { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.7); opacity: 0; } }
+@keyframes ring-out-again { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.45); opacity: 0; } }
+@keyframes pop { from { transform: scale(0.6); opacity: 0; } }
+@keyframes rise { from { transform: translateY(28px); opacity: 0; } }
+@keyframes nudge { 50% { transform: translateY(5px); } }
+@keyframes drift { from { transform: scale(1.1); } to { transform: scale(1.3) translateY(-4%); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes hero-exit { to { opacity: 0; transform: translateY(80px) scale(0.92); } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(16px) scale(0.96); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal, .reveal .star { opacity: 1; transform: none; }
+  .hero-exit { animation-name: none; }
+}
