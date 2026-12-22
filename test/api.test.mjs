@@ -49,7 +49,19 @@ test('lecture publique, modifications réservées au propriétaire', async (t) =
   assert.strictEqual((await appel('DELETE', '/api/items/a')).status, 401)
   assert.strictEqual((await appel('PUT', '/api/photo', { photo: '' })).status, 401)
   assert.strictEqual((await appel('PUT', '/api/items/a', fiche, 'dv=invente')).status, 401)
-  for (const url of ['/src/db.php', '/.env', '/%2e%2e/src/db.php', '/vendor/autoload.php']) {
+  // Robots refusés, navigateurs et aperçus de lien acceptés.
+  const visite = (url, agent) => fetch(base + url, { headers: { 'User-Agent': agent } })
+  for (const robot of ['Mozilla/5.0 (compatible; GPTBot/1.1)', 'ClaudeBot/1.0', 'Mozilla/5.0 (compatible; Googlebot/2.1)', 'python-requests/2.32']) {
+    for (const url of ['/', '/api/page']) assert.strictEqual((await visite(url, robot)).status, 403, `${robot} ${url}`)
+    assert.match(await (await visite('/robots.txt', robot)).text(), /Disallow: \//)
+  }
+  for (const humain of ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) Firefox/140.0', 'Mozilla/5.0 (compatible; Discordbot/2.0)']) {
+    const reponse = await visite('/', humain)
+    assert.strictEqual(reponse.status, 200, humain)
+    assert.match(reponse.headers.get('x-robots-tag'), /noindex/)
+  }
+
+  for (const url of ['/src/db.php', '/.env','/%2e%2e/src/db.php', '/vendor/autoload.php']) {
     assert.notStrictEqual((await appel('GET', url)).status, 200, url)
   }
 
