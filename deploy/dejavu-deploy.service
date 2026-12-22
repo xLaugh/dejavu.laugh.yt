@@ -1,0 +1,8 @@
+[Unit]
+Description=Mise à jour de Déjà Vu depuis GitHub
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /opt/dejavu/deploy/update.sh

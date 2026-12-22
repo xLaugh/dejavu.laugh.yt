@@ -1,0 +1,26 @@
+# Réglages du serveur en ligne, activés par COMPOSE_FILE dans son fichier .env.
+services:
+  deja-vu:
+    environment:
+      PROXY: "1"
+
+  # HTTPS automatique, activé par COMPOSE_PROFILES=caddy.
+  caddy:
+    profiles: [caddy]
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAINE: ${DOMAINE:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - deja-vu
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

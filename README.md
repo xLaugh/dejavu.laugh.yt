@@ -27,6 +27,16 @@ Mot de passe oublié : `docker compose exec deja-vu php bin/compte.php`.
 - `docker/` : configuration Apache et schéma de la base
 - `test/` : `docker compose build` puis `node --test test/api.test.mjs`
 
-## Mise en ligne
+## Mise en ligne (Debian 12)
 
-Placer le conteneur derrière un proxy HTTPS et mettre `PROXY: "1"` dans `compose.yaml`.
+Faire pointer le DNS du domaine vers le serveur, puis sur le serveur :
+
+    curl -fsSLO https://raw.githubusercontent.com/xLaugh/dejavu.laugh.yt/main/deploy/install.sh
+    sudo bash install.sh
+
+Ensuite, chaque commit poussé sur `main` est mis en ligne en une à deux minutes
+(`systemd` : `dejavu-deploy.timer`, journal avec `journalctl -u dejavu-deploy`).
+
+Sous Windows, `powershell -ExecutionPolicy Bypass -File .\auto-push.ps1` envoie les modifications tout seul.
+
+Un changement de `docker/schema.sql` ne s'applique pas à une base existante : il faut l'appliquer à la main.

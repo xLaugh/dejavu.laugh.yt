@@ -1,0 +1,5 @@
+# Caddy obtient et renouvelle seul le certificat HTTPS.
+{$DOMAINE} {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy deja-vu:8080
+}
