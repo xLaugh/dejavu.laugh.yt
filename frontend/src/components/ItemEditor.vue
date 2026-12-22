@@ -101,9 +101,12 @@ async function pick(suggestion) {
   if (existing.value) release()
   form.title = suggestion.title.slice(0, 200)
   form.type = suggestion.type
-  const same = !props.item && props.items.find((i) => i.type === suggestion.type && simplify(i.title) === simplify(form.title))
+  // Comparaison sur tous les noms connus : la fiche existante peut porter le titre anglais.
+  const names = suggestion.names.map(simplify)
+  const same = !props.item && props.items.find((i) => i.type === suggestion.type && names.includes(simplify(i.title)))
   if (same) {
     existing.value = same
+    form.title = same.title
     Object.assign(form, { stars: same.stars, versions: [...same.versions], seasons: [...same.seasons] })
   } else if (!props.item) {
     form.seasons = []
