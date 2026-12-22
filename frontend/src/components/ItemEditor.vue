@@ -1,7 +1,7 @@
 <script setup>
-import { reactive, ref } from 'vue'
+import { nextTick, onUnmounted, reactive, ref } from 'vue'
 import { api } from '../api.js'
-import { findPosters, shrink } from '../images.js'
+import { shrink, suggest } from '../images.js'
 import BaseDialog from './BaseDialog.vue'
 import StarInput from './StarInput.vue'
 
@@ -19,31 +19,81 @@ const form = reactive({
   image: props.item?.image ?? '',
 })
 const link = ref(form.image.startsWith('https://') ? form.image : '')
-const posters = ref([])
 const error = ref('')
-const searching = ref(false)
+const suggestions = ref([])
+const active = ref(-1)
+const hint = ref('')
+const list = ref()
+let timer = 0
+let latest = 0 // numéro de la dernière recherche : les réponses en retard sont ignorées
 
 function choose(image) {
   form.image = image
   link.value = image.startsWith('https://') ? image : ''
-  posters.value = []
+}
+
+function closeList() {
+  clearTimeout(timer)
+  latest++
+  suggestions.value = []
+  active.value = -1
+  hint.value = ''
+}
+
+// Suggestions pendant la frappe, après une courte pause.
+function typed() {
+  closeList()
+  if (form.title.trim().length >= 2) timer = setTimeout(search, 400)
 }
 
 async function search() {
-  error.value = ''
-  if (!form.title.trim()) return void (error.value = 'Écris d’abord le titre.')
-  if (form.type === 'film') {
-    return void (error.value = 'La recherche automatique ne couvre pas les films : choisis un fichier ou colle un lien.')
-  }
-  searching.value = true
+  closeList()
+  const query = form.title.trim()
+  if (!query) return void (hint.value = 'Écris d’abord le titre.')
+  const ticket = latest
+  hint.value = 'Recherche…'
   try {
-    posters.value = await findPosters(form.title.trim(), form.type)
-    if (!posters.value.length) error.value = 'Aucune affiche trouvée. Essaie le titre original.'
+    const found = await suggest(query)
+    if (ticket !== latest) return
+    suggestions.value = found
+    hint.value = found.partial
+      ? 'Une des sources n’a pas répondu : relance la recherche s’il manque quelque chose.'
+      : found.length ? '' : 'Aucune suggestion. Essaie le titre original ou en anglais.'
+    await nextTick()
+    list.value?.scrollIntoView({ block: 'nearest' })
   } catch {
-    error.value = 'La recherche n’a pas répondu. Vérifie ta connexion.'
+    if (ticket === latest) hint.value = 'La recherche n’a pas répondu. Vérifie ta connexion.'
   }
-  searching.value = false
 }
+
+// Un choix remplit le titre, la catégorie et l'affiche.
+function pick(suggestion) {
+  closeList()
+  form.title = suggestion.title.slice(0, 200)
+  form.type = suggestion.type
+  choose(suggestion.image)
+}
+
+async function keys(event) {
+  const count = suggestions.value.length
+  if (!count) return
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault()
+    const step = event.key === 'ArrowDown' ? 1 : -1
+    active.value = active.value < 0 && step < 0 ? count - 1 : (active.value + step + count) % count
+    await nextTick()
+    list.value?.children[active.value]?.scrollIntoView({ block: 'nearest' })
+  } else if (event.key === 'Enter' && active.value >= 0) {
+    event.preventDefault()
+    pick(suggestions.value[active.value])
+  } else if (event.key === 'Escape') {
+    // Échap ferme d'abord la liste, pas la fenêtre.
+    event.preventDefault()
+    closeList()
+  }
+}
+
+onUnmounted(() => clearTimeout(timer))
 
 async function pickFile(event) {
   const file = event.target.files[0]
@@ -78,10 +128,47 @@ async function remove() {
 <template>
   <BaseDialog :title="item ? 'Modifier' : 'Ajouter'" @close="emit('close')">
     <form method="post" class="grid gap-4" @submit.prevent="save">
-      <label class="label">
-        Titre
-        <input v-model="form.title" name="title" class="input mt-1 text-base" required maxlength="200" autocomplete="off">
-      </label>
+      <div>
+        <label class="label" for="item-title">Titre</label>
+        <input
+          id="item-title"
+          v-model="form.title"
+          name="title"
+          class="input text-base"
+          required
+          maxlength="200"
+          autocomplete="off"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-controls="suggestions"
+          :aria-expanded="suggestions.length > 0"
+          :aria-activedescendant="active >= 0 ? 'suggestion-' + active : undefined"
+          @input="typed"
+          @keydown="keys"
+        >
+        <p class="mt-1 text-sm text-muted empty:hidden" role="status">{{ hint }}</p>
+        <ul v-show="suggestions.length" id="suggestions" ref="list" role="listbox" class="mt-2 max-h-72 overflow-y-auto rounded-lg border border-line bg-bg">
+          <li
+            v-for="(suggestion, index) in suggestions"
+            :id="'suggestion-' + index"
+            :key="suggestion.type + suggestion.image"
+            role="option"
+            :aria-selected="active === index"
+            class="flex cursor-pointer items-center gap-3 p-2"
+            :class="{ 'bg-raised': active === index }"
+            @mouseenter="active = index"
+            @click="pick(suggestion)"
+          >
+            <img :src="suggestion.image" alt="" class="h-18 w-12 flex-none rounded object-cover">
+            <span class="min-w-0">
+              <span class="block font-bold wrap-anywhere">{{ suggestion.title }}</span>
+              <span class="block text-sm text-muted">
+                {{ [TYPES.find(([value]) => value === suggestion.type)[1], suggestion.year].filter(Boolean).join(' · ') }}
+              </span>
+            </span>
+          </li>
+        </ul>
+      </div>
 
       <fieldset>
         <legend class="label">Catégorie</legend>
@@ -110,7 +197,7 @@ async function remove() {
         <div class="flex flex-wrap gap-3">
           <img v-if="form.image" :src="form.image" alt="Aperçu de l'affiche" class="aspect-2/3 w-20 object-cover">
           <div class="flex min-w-48 flex-1 flex-wrap content-start gap-2">
-            <button type="button" class="btn" :disabled="searching" @click="search">Chercher l'affiche</button>
+            <button type="button" class="btn" @click="search">Chercher l'affiche</button>
             <label class="btn has-focus-visible:outline-2 has-focus-visible:outline-accent">
               Choisir un fichier
               <input type="file" accept="image/*" class="sr-only" @change="pickFile">
@@ -126,15 +213,6 @@ async function remove() {
           </div>
         </div>
       </fieldset>
-
-      <ul v-if="posters.length" class="flex gap-2 overflow-x-auto">
-        <li v-for="poster in posters" :key="poster.image" class="w-24 flex-none">
-          <button type="button" class="btn h-full w-full flex-col justify-start p-1 text-xs font-normal" @click="choose(poster.image)">
-            <img :src="poster.image" alt="" class="aspect-2/3 w-full object-cover">
-            {{ poster.title }}
-          </button>
-        </li>
-      </ul>
 
       <p class="error" role="alert">{{ error }}</p>
       <div class="flex justify-end gap-2">
