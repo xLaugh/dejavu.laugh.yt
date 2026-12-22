@@ -2,7 +2,7 @@
 import { computed, nextTick, onUnmounted, reactive, ref } from 'vue'
 import { api } from '../api.js'
 import { shrink } from '../images.js'
-import { seasonsOf, simplify, suggest } from '../search.js'
+import { findSeasons, seasonsOf, simplify, suggest } from '../search.js'
 import BaseDialog from './BaseDialog.vue'
 import StarInput from './StarInput.vue'
 
@@ -28,6 +28,7 @@ const form = reactive({
 const existing = ref(null)
 const known = ref(0) // nombre de saisons connues pour le titre choisi
 const years = ref({})
+const loadingSeasons = ref(false)
 const seasonCount = computed(() => Math.max(1, known.value, ...form.seasons))
 const allChecked = computed(() => form.seasons.length === seasonCount.value)
 let seasonTicket = 0
@@ -86,6 +87,27 @@ function forgetSeasons() {
   seasonTicket++
   known.value = 0
   years.value = {}
+  loadingSeasons.value = false
+}
+
+// Affiche le nombre de saisons trouvé. Les cases cochées restent le choix du propriétaire.
+async function loadSeasons(fetchList) {
+  const ticket = seasonTicket
+  loadingSeasons.value = true
+  try {
+    const list = await fetchList()
+    if (ticket !== seasonTicket) return
+    known.value = Math.max(known.value, ...list.map((s) => s.number))
+    years.value = Object.fromEntries(list.map((s) => [s.number, s.year]))
+  } catch {
+    // Sans réponse, les saisons s'ajoutent à la main.
+  }
+  if (ticket === seasonTicket) loadingSeasons.value = false
+}
+
+// À l'ouverture d'une fiche enregistrée.
+if (props.item && props.item.type !== 'film') {
+  loadSeasons(() => findSeasons(props.item.title, props.item.type))
 }
 
 function release() {
@@ -113,16 +135,7 @@ async function pick(suggestion) {
   }
   choose(same?.image || suggestion.image)
 
-  if (!suggestion.tvmaze) return
-  const ticket = seasonTicket
-  try {
-    const list = await seasonsOf(suggestion.tvmaze)
-    if (ticket !== seasonTicket) return
-    known.value = Math.max(0, ...list.map((s) => s.number))
-    years.value = Object.fromEntries(list.map((s) => [s.number, s.year]))
-  } catch {
-    // Sans réponse, les saisons s'ajoutent à la main.
-  }
+  if (suggestion.tvmaze) await loadSeasons(() => seasonsOf(suggestion.tvmaze))
 }
 
 function toggleAll() {
@@ -219,7 +232,8 @@ async function remove() {
             <span class="min-w-0">
               <span class="block font-bold wrap-anywhere">{{ suggestion.title }}</span>
               <span class="block text-sm text-muted">
-                {{ [TYPES.find(([value]) => value === suggestion.type)[1], suggestion.year].filter(Boolean).join(' · ') }}
+                <!-- Le titre d'origine aide à reconnaître l'œuvre quand le nom français diffère. -->
+                {{ [TYPES.find(([value]) => value === suggestion.type)[1], suggestion.year, suggestion.original].filter(Boolean).join(' · ') }}
               </span>
             </span>
           </li>
@@ -249,6 +263,7 @@ async function remove() {
           <button v-if="seasonCount > 2" type="button" class="btn" @click="toggleAll">{{ allChecked ? 'Aucune' : 'Toutes' }}</button>
           <button v-if="seasonCount < 99" type="button" class="btn" @click="known = seasonCount + 1">+ Saison</button>
         </div>
+        <p class="mt-1 text-sm text-muted empty:hidden" role="status">{{ loadingSeasons ? 'Recherche des saisons…' : '' }}</p>
       </fieldset>
 
       <fieldset>
