@@ -33,3 +33,5 @@ COPY --from=front /front/dist ./public
 RUN mkdir -p /var/www/data && chown www-data:www-data /var/www/data
 USER www-data
 EXPOSE 8080
+# La base est mise à niveau avant de servir le site.
+CMD ["sh", "-c", "php bin/migrer.php && exec apache2-foreground"]

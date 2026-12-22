@@ -35,15 +35,14 @@
   .echo-ghost {
     position: absolute;
     inset: 0;
-    color: transparent;
-    -webkit-text-stroke: 1px var(--color-accent);
+    /* Copies pleines : un contour laisserait voir les tracés internes de la police. */
+    color: var(--color-accent);
+    opacity: 0;
     pointer-events: none;
     animation: echo-left 1.4s var(--ease-out) 0.2s both;
   }
-  .echo-ghost * { color: transparent; }
+  .echo-ghost * { color: inherit; }
   .echo-ghost + .echo-ghost { animation-name: echo-right; }
-  .echo:hover .echo-ghost { animation-name: echo-left-again; animation-delay: 0s; }
-  .echo:hover .echo-ghost + .echo-ghost { animation-name: echo-right-again; }
 
   .ring-echo {
     position: absolute;
@@ -52,7 +51,6 @@
     border-radius: 50%;
     animation: ring-out 1.8s var(--ease-out) 0.35s both;
   }
-  .avatar:hover .ring-echo { animation-name: ring-out-again; }
   .pop { animation: pop 0.7s var(--ease-out) both; }
   .rise { animation: rise 0.7s var(--ease-out) both; }
   .nudge { display: inline-block; animation: nudge 1.2s ease-in-out 1.6s 3; }
@@ -86,12 +84,9 @@
   }
 }
 
-@keyframes echo-left { from { transform: translate(-0.3em, 0.06em); opacity: 0.9; } to { transform: none; opacity: 0; } }
-@keyframes echo-right { from { transform: translate(0.3em, -0.06em); opacity: 0.9; } to { transform: none; opacity: 0; } }
-@keyframes echo-left-again { from { transform: translate(-0.18em, 0.04em); opacity: 0.9; } to { transform: none; opacity: 0; } }
-@keyframes echo-right-again { from { transform: translate(0.18em, -0.04em); opacity: 0.9; } to { transform: none; opacity: 0; } }
+@keyframes echo-left { from { transform: translate(-0.3em, 0.06em); opacity: 0.6; } to { transform: none; opacity: 0; } }
+@keyframes echo-right { from { transform: translate(0.3em, -0.06em); opacity: 0.6; } to { transform: none; opacity: 0; } }
 @keyframes ring-out { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.7); opacity: 0; } }
-@keyframes ring-out-again { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.45); opacity: 0; } }
 @keyframes pop { from { transform: scale(0.6); opacity: 0; } }
 @keyframes rise { from { transform: translateY(28px); opacity: 0; } }
 @keyframes nudge { 50% { transform: translateY(5px); } }

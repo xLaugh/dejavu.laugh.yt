@@ -94,6 +94,16 @@ test('lecture publique, modifications réservées au propriétaire', async (t) =
   assert.strictEqual((await appel('PUT', '/api/photo', { photo }, cookie)).status, 200)
   assert.strictEqual((await (await appel('GET', '/api/page')).json()).photo, photo)
   assert.strictEqual((await appel('PUT', '/api/items/b', { title: '', type: 'film' }, cookie)).status, 400)
+  // Demi-étoiles, arrondies au demi le plus proche.
+  assert.strictEqual((await (await appel('PUT', '/api/items/a', { ...fiche, stars: 3.7 }, cookie)).json()).stars, 3.5)
+  assert.strictEqual((await (await appel('GET', '/api/page')).json()).items[0].stars, 3.5)
+
+  // Une base d'avant les demi-étoiles est mise à niveau au redémarrage.
+  docker(['exec', name + '-db', 'mariadb', '-u', 'dejavu', `-p${secret}`, 'dejavu', '-e',
+    'UPDATE items SET stars = 4; ALTER TABLE items MODIFY stars TINYINT UNSIGNED NOT NULL'])
+  assert.match(docker(['exec', name, 'php', 'bin/migrer.php']), /demi-étoiles/)
+  assert.strictEqual(docker(['exec', name, 'php', 'bin/migrer.php']), '')
+  assert.strictEqual((await (await appel('GET', '/api/page')).json()).items[0].stars, 4)
   assert.strictEqual((await appel('DELETE', '/api/items/a', null, cookie)).status, 200)
 
   await appel('POST', '/api/deconnexion', {}, cookie)

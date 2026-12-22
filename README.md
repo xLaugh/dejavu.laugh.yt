@@ -39,4 +39,4 @@ Ensuite, chaque commit poussé sur `main` est mis en ligne en une à deux minute
 
 Sous Windows, `powershell -ExecutionPolicy Bypass -File .\auto-push.ps1` envoie les modifications tout seul.
 
-Un changement de `docker/schema.sql` ne s'applique pas à une base existante : il faut l'appliquer à la main.
+`docker/schema.sql` ne sert qu'à créer une base neuve. Pour modifier une base existante, ajouter la mise à niveau dans `api/bin/migrer.php`, lancé à chaque démarrage du site.

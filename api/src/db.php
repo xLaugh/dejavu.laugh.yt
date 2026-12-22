@@ -36,14 +36,15 @@ function nettoyerFiche(string $id, array $donnees): ?array
         return null;
     }
     $versions = is_array($donnees['versions'] ?? null) ? $donnees['versions'] : [];
-    $etoiles = is_numeric($donnees['stars'] ?? null) ? (int) round((float) $donnees['stars']) : 0;
+    // Arrondi à la demi-étoile.
+    $etoiles = is_numeric($donnees['stars'] ?? null) ? round((float) $donnees['stars'] * 2) / 2 : 0.0;
     $ajout = is_numeric($donnees['added'] ?? null) ? (int) $donnees['added'] : (int) (microtime(true) * 1000);
 
     return [
         'id' => $id,
         'title' => $titre,
         'type' => $type,
-        'stars' => min(5, max(0, $etoiles)),
+        'stars' => min(5.0, max(0.0, $etoiles)),
         'versions' => array_values(array_filter(['VF', 'VOSTFR', 'VO'], fn ($v) => in_array($v, $versions, true))),
         'image' => imageValide($donnees['image'] ?? ''),
         'added' => $ajout,
@@ -62,7 +63,12 @@ function enregistrerFiche(array $fiche): void
 function toutesLesFiches(): array
 {
     return array_map(
-        fn (array $f) => [...$f, 'versions' => $f['versions'] === '' ? [] : explode(',', $f['versions'])],
+        // MariaDB rend les décimaux en texte.
+        fn (array $f) => [
+            ...$f,
+            'stars' => (float) $f['stars'],
+            'versions' => $f['versions'] === '' ? [] : explode(',', $f['versions']),
+        ],
         db()->query('SELECT * FROM items ORDER BY added DESC')->fetchAll(),
     );
 }

@@ -1,4 +1,6 @@
 <script setup>
+import StarIcon from './StarIcon.vue'
+
 defineProps({
   item: { type: Object, required: true },
   // Seul le propriétaire peut ouvrir une fiche.
@@ -34,8 +36,10 @@ const TYPES = { anime: 'Anime', serie: 'Série', film: 'Film' }
       </span>
     </span>
     <span class="mt-2 block font-bold wrap-anywhere">{{ item.title }}</span>
-    <span class="block tracking-widest" role="img" :aria-label="item.stars ? `${item.stars} étoiles sur 5` : 'Pas encore noté'">
-      <span v-for="n in 5" :key="n" class="star" :class="n <= item.stars ? 'text-accent' : 'text-line'" :style="{ '--i': n }">★</span>
+    <span class="flex gap-0.5" role="img" :aria-label="item.stars ? `${item.stars.toLocaleString('fr-FR')} étoiles sur 5` : 'Pas encore noté'">
+      <span v-for="n in 5" :key="n" class="star" :style="{ '--i': n }">
+        <StarIcon :fill="Math.min(1, Math.max(0, item.stars - (n - 1)))" />
+      </span>
     </span>
     <span class="block text-sm text-muted">{{ [TYPES[item.type], item.versions.join(' + ')].filter(Boolean).join(' · ') }}</span>
   </component>

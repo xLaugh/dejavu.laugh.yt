@@ -3,7 +3,7 @@ CREATE TABLE items (
     id       VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
     title    VARCHAR(200) NOT NULL,
     type     ENUM('anime', 'serie', 'film') NOT NULL,
-    stars    TINYINT UNSIGNED NOT NULL,
+    stars    DECIMAL(2, 1) NOT NULL,
     versions VARCHAR(20) NOT NULL,
     image    MEDIUMTEXT NOT NULL,
     added    BIGINT NOT NULL

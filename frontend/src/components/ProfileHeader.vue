@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { api } from '../api.js'
 import { shrink } from '../images.js'
+import { replay } from '../replay.js'
 import CountUp from './CountUp.vue'
 import EchoText from './EchoText.vue'
 
@@ -22,6 +23,12 @@ const counts = computed(() =>
     return { type, value, label: value > 1 ? many : one }
   }),
 )
+
+const ripple = (event) =>
+  replay(event.currentTarget, '.ring-echo', () => [
+    { transform: 'scale(1)', opacity: 0.9 },
+    { transform: 'scale(1.45)', opacity: 0 },
+  ], 1000)
 
 async function change(event) {
   const file = event.target.files[0]
@@ -44,7 +51,7 @@ async function change(event) {
     </div>
 
     <div class="hero-exit relative flex w-full flex-col items-center">
-      <div class="avatar relative size-32 sm:size-44">
+      <div class="relative size-32 sm:size-44" @mouseenter="ripple">
         <span class="ring-echo" aria-hidden="true" />
         <span class="ring-echo [animation-delay:650ms]" aria-hidden="true" />
         <div class="pop relative grid size-full place-items-center overflow-hidden rounded-full border-3 border-accent bg-raised font-title text-6xl uppercase text-accent">
