@@ -9,30 +9,66 @@ function derriereProxy(): bool
     return getenv('PROXY') === '1';
 }
 
-function compte(): ?array
+function membreParId(int $id): ?array
 {
-    return db()->query('SELECT * FROM compte WHERE id = 1')->fetch() ?: null;
+    $requete = db()->prepare('SELECT * FROM users WHERE id = ?');
+    $requete->execute([$id]);
+    return $requete->fetch() ?: null;
 }
 
-/** Crée le compte unique, ou change son pseudo et son mot de passe. La photo est conservée. */
-function creerCompte(string $pseudo, string $motDePasse, bool $aChanger = false): void
+/** La recherche ignore les majuscules et les accents. */
+function membreParPseudo(string $pseudo): ?array
 {
-    db()->prepare('INSERT INTO compte (id, pseudo, hash, a_changer) VALUES (1, :pseudo, :hash, :a_changer)
-        ON DUPLICATE KEY UPDATE pseudo = VALUES(pseudo), hash = VALUES(hash), a_changer = VALUES(a_changer)')
-        ->execute([
-            'pseudo' => $pseudo,
-            'hash' => password_hash($motDePasse, PASSWORD_DEFAULT),
-            'a_changer' => (int) $aChanger,
-        ]);
+    $requete = db()->prepare('SELECT * FROM users WHERE pseudo = ?');
+    $requete->execute([trim($pseudo)]);
+    return $requete->fetch() ?: null;
 }
 
-/** Au premier usage, crée le compte avec le mot de passe de départ du fichier .env. */
+function administrateur(): ?array
+{
+    return db()->query('SELECT * FROM users WHERE admin = 1 ORDER BY id LIMIT 1')->fetch() ?: null;
+}
+
+/** Renvoie l'identifiant du nouveau membre. Lève une PDOException si le pseudo est pris. */
+function creerMembre(string $pseudo, string $motDePasse, bool $admin = false, string $visibilite = 'amis', bool $aChanger = false): int
+{
+    db()->prepare('INSERT INTO users (pseudo, hash, admin, visibility, a_changer, created) VALUES (?, ?, ?, ?, ?, ?)')
+        ->execute([$pseudo, password_hash($motDePasse, PASSWORD_DEFAULT), (int) $admin, $visibilite, (int) $aChanger, time()]);
+    return (int) db()->lastInsertId();
+}
+
+function definirMotDePasse(int $membre, string $motDePasse, bool $aChanger = false): void
+{
+    db()->prepare('UPDATE users SET hash = ?, a_changer = ? WHERE id = ?')
+        ->execute([password_hash($motDePasse, PASSWORD_DEFAULT), (int) $aChanger, $membre]);
+}
+
+/** Au premier usage, crée le compte administrateur avec le mot de passe de départ du fichier .env. */
 function creerCompteInitial(): void
 {
     $motDePasse = (string) getenv('MOT_DE_PASSE_INITIAL');
-    if ($motDePasse !== '' && !compte()) {
-        creerCompte(PSEUDO_PAR_DEFAUT, $motDePasse, true);
+    if ($motDePasse !== '' && !db()->query('SELECT 1 FROM users LIMIT 1')->fetchColumn()) {
+        try {
+            creerMembre(PSEUDO_PAR_DEFAUT, $motDePasse, true, 'public', true);
+        } catch (PDOException $erreur) {
+            // Deux premières visites en même temps : l'autre l'a créé.
+            if ($erreur->getCode() !== '23000') {
+                throw $erreur;
+            }
+        }
     }
+}
+
+/** Pour un nouveau pseudo. Il sert aussi d'adresse (/u/pseudo), d'où les caractères simples. */
+function erreurPseudo(string $pseudo): ?string
+{
+    if (!preg_match('/^[A-Za-z0-9_-]{3,20}$/D', $pseudo)) {
+        return 'Pseudo : 3 à 20 caractères, lettres sans accent, chiffres, « - » ou « _ ».';
+    }
+    if (in_array(strtolower($pseudo), ['admin', 'administrateur', 'moderateur', 'dejavu'], true)) {
+        return 'Ce pseudo est réservé.';
+    }
+    return null;
 }
 
 /** Renvoie ce qui ne va pas, ou null si le mot de passe convient. */
@@ -46,14 +82,6 @@ function erreurMotDePasse(string $motDePasse): ?string
         return 'Mot de passe trop long (72 caractères maximum).';
     }
     return null;
-}
-
-/** Change le mot de passe de la session ouverte et déconnecte les autres. */
-function changerMotDePasse(string $nouveau): void
-{
-    creerCompte(compte()['pseudo'], $nouveau);
-    session_regenerate_id(true);
-    $_SESSION['hash'] = compte()['hash'];
 }
 
 function ouvrirSession(): void
@@ -81,20 +109,30 @@ function ouvrirSession(): void
     ]);
 }
 
-function estConnecte(): bool
+/** Ouvre la session d'un membre, à la connexion ou après un changement de mot de passe. */
+function identifier(array $membre): void
+{
+    ouvrirSession();
+    session_regenerate_id(true);
+    $_SESSION = ['uid' => $membre['id'], 'hash' => $membre['hash']];
+}
+
+/** Le membre connecté, ou null. */
+function moi(): ?array
 {
     // Pas de cookie, pas de session : un visiteur ne crée aucun fichier sur le serveur.
     if (!isset($_COOKIE['dv'])) {
-        return false;
+        return null;
     }
     ouvrirSession();
     // Un cookie inventé ou périmé ne doit pas laisser de fichier de session derrière lui.
-    if (!isset($_SESSION['hash'])) {
+    if (!isset($_SESSION['uid'], $_SESSION['hash'])) {
         session_destroy();
-        return false;
+        return null;
     }
+    $membre = membreParId((int) $_SESSION['uid']);
     // Changer le mot de passe déconnecte toutes les sessions.
-    return $_SESSION['hash'] === (compte()['hash'] ?? null);
+    return $membre !== null && $_SESSION['hash'] === $membre['hash'] ? $membre : null;
 }
 
 function adresseClient(): string
@@ -106,36 +144,40 @@ function adresseClient(): string
     return $_SERVER['REMOTE_ADDR'] ?? '';
 }
 
-/** 5 essais de connexion par adresse toutes les 15 minutes, comptés avant de vérifier. */
-function peutEssayer(string $ip): bool
+/** Au plus $maximum essais toutes les 15 minutes pour cette clé, comptés avant de vérifier. */
+function peutEssayer(string $cle, int $maximum = 5): bool
 {
     db()->prepare('DELETE FROM essais WHERE fin < ?')->execute([time()]);
-    $requete = db()->prepare('INSERT INTO essais (ip, nombre, fin) VALUES (?, 1, ?)
+    $requete = db()->prepare('INSERT INTO essais (cle, nombre, fin) VALUES (?, 1, ?)
         ON DUPLICATE KEY UPDATE nombre = nombre + 1 RETURNING nombre');
-    $requete->execute([$ip, time() + 15 * 60]);
+    $requete->execute([$cle, time() + 15 * 60]);
     $nombre = (int) $requete->fetchColumn();
     $requete->closeCursor();
-    return $nombre <= 5;
+    return $nombre <= $maximum;
 }
 
-/** Un mot de passe juste remet le compteur d'essais à zéro. */
-function oublierEssais(): void
+function oublierEssais(string $cle): void
 {
-    db()->prepare('DELETE FROM essais WHERE ip = ?')->execute([adresseClient()]);
+    db()->prepare('DELETE FROM essais WHERE cle = ?')->execute([$cle]);
 }
 
-function connecter(string $pseudo, string $motDePasse): bool
+/** Renvoie le membre connecté, null si les identifiants sont faux, false s'il y a eu trop d'essais. */
+function connecter(string $pseudo, string $motDePasse): array|false|null
 {
-    $compte = compte();
-    $bonMotDePasse = password_verify($motDePasse, $compte['hash'] ?? '');
-    if (!$compte || !$bonMotDePasse || mb_strtolower(trim($pseudo)) !== mb_strtolower($compte['pseudo'])) {
+    $membre = membreParPseudo($pseudo);
+    // Le compteur suit le compte, quelle que soit la façon d'écrire son pseudo.
+    $cle = 'connexion:' . adresseClient() . ':' . ($membre['id'] ?? substr(md5(mb_strtolower(trim($pseudo))), 0, 12));
+    // La seconde limite, par adresse, n'est jamais remise à zéro : se connecter à son propre compte
+    // ne redonne pas des essais contre celui d'un autre.
+    if (!peutEssayer('adresse:' . adresseClient(), 30) || !peutEssayer($cle)) {
         return false;
     }
-    oublierEssais();
-    ouvrirSession();
-    session_regenerate_id(true);
-    $_SESSION['hash'] = $compte['hash'];
-    return true;
+    if (!password_verify($motDePasse, $membre['hash'] ?? '') || $membre === null) {
+        return null;
+    }
+    oublierEssais($cle);
+    identifier($membre);
+    return $membre;
 }
 
 function deconnecter(): void

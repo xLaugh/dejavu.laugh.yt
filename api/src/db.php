@@ -59,21 +59,48 @@ function nettoyerFiche(string $id, array $donnees): ?array
     ];
 }
 
-function enregistrerFiche(array $fiche): void
+function enregistrerFiche(int $membre, array $fiche): void
 {
-    db()->prepare('INSERT INTO items (id, title, type, stars, versions, seasons, image, added)
-        VALUES (:id, :title, :type, :stars, :versions, :seasons, :image, :added)
+    db()->prepare('INSERT INTO items (user_id, id, title, type, stars, versions, seasons, image, added)
+        VALUES (:user_id, :id, :title, :type, :stars, :versions, :seasons, :image, :added)
         ON DUPLICATE KEY UPDATE title = VALUES(title), type = VALUES(type), stars = VALUES(stars),
             versions = VALUES(versions), seasons = VALUES(seasons), image = VALUES(image)')
         ->execute([
             ...$fiche,
+            'user_id' => $membre,
             'versions' => implode(',', $fiche['versions']),
             'seasons' => implode(',', $fiche['seasons']),
         ]);
 }
 
-function toutesLesFiches(): array
+/** Place occupée par un membre. La fiche en cours de modification n'est pas comptée. */
+const FICHES_MAX = 1500;
+const OCTETS_MAX = 25 * 1024 * 1024;
+
+/** Renvoie pourquoi la fiche ne peut pas être enregistrée par un membre, ou null. */
+function refusFiche(int $membre, array $fiche): ?string
 {
+    // Un lien vers un autre site permettrait de suivre ceux qui consultent la liste.
+    $hote = parse_url($fiche['image'], PHP_URL_HOST);
+    if (str_starts_with($fiche['image'], 'https://')
+        && !in_array($hote, ['upload.wikimedia.org', 'static.tvmaze.com', 's4.anilist.co'], true)) {
+        return 'Lien d’image non autorisé : choisis un fichier à la place.';
+    }
+    $requete = db()->prepare('SELECT COUNT(*) AS nombre, COALESCE(SUM(LENGTH(image)), 0) AS octets
+        FROM items WHERE user_id = ? AND id <> ?');
+    $requete->execute([$membre, $fiche['id']]);
+    ['nombre' => $nombre, 'octets' => $octets] = $requete->fetch();
+    if ($nombre >= FICHES_MAX || $octets + strlen($fiche['image']) > OCTETS_MAX) {
+        return 'Ta liste a atteint la place maximale.';
+    }
+    return null;
+}
+
+function fichesDe(int $membre): array
+{
+    $requete = db()->prepare('SELECT id, title, type, stars, versions, seasons, image, added
+        FROM items WHERE user_id = ? ORDER BY added DESC');
+    $requete->execute([$membre]);
     return array_map(
         // MariaDB rend les décimaux en texte.
         fn (array $f) => [
@@ -82,6 +109,6 @@ function toutesLesFiches(): array
             'versions' => $f['versions'] === '' ? [] : explode(',', $f['versions']),
             'seasons' => $f['seasons'] === '' ? [] : array_map(intval(...), explode(',', $f['seasons'])),
         ],
-        db()->query('SELECT * FROM items ORDER BY added DESC')->fetchAll(),
+        $requete->fetchAll(),
     );
 }

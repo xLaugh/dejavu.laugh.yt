@@ -26,3 +26,11 @@ CREATE TABLE essais (
     nombre INT UNSIGNED NOT NULL,
     fin    BIGINT NOT NULL
 ) CHARACTER SET ascii;
+
+-- Des données comme sur le serveur avant les comptes multiples.
+INSERT INTO compte (id, pseudo, hash, photo, a_changer)
+VALUES (1, 'laugh', 'HASH', 'data:image/jpeg;base64,PHOTO', 0);
+INSERT INTO items (id, title, type, stars, versions, seasons, image, added) VALUES
+    ('abc', 'Déjà là ★', 'anime', 4.5, 'VF,VOSTFR', '1,2', 'https://s4.anilist.co/a.jpg', 1000),
+    ('def', 'Un film', 'film', 3, '', '', '', 2000);
+INSERT INTO essais (ip, nombre, fin) VALUES ('203.0.113.9', 5, 9999999999);
