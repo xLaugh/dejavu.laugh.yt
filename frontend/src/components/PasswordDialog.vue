@@ -27,7 +27,7 @@ async function submit() {
 <template>
   <BaseDialog :title="forced ? 'Change ton mot de passe' : 'Mot de passe'" :locked="props.forced" @close="emit('close')">
     <form method="post" class="grid gap-4" @submit.prevent="submit">
-      <p v-if="forced" class="text-muted">C’est ta première connexion : remplace le mot de passe de départ pour continuer.</p>
+      <p v-if="forced" class="text-muted">Remplace le mot de passe provisoire par le tien pour continuer.</p>
       <label class="label">
         Mot de passe actuel
         <input v-model="form.actuel" name="actuel" type="password" class="input mt-1 text-base" required autocomplete="current-password">

@@ -1,6 +1,7 @@
 # Déjà Vu
 
-Liste publique des films, séries et animes regardés.
+Chacun tient la liste des films, séries et animes qu’il a regardés, et choisit qui la voit
+(tout le monde, ses amis, ou lui seul). L’inscription se fait sur invitation.
 Vue 3 + Tailwind 4, API Slim 4 (PHP 8.6), MariaDB 12.3.
 
 ## Lancer (Docker Desktop démarré)
@@ -11,7 +12,10 @@ et un mot de passe de départ pour le compte `laugh`.
     docker compose up -d --build
 
 Le site est sur http://localhost:4321. Le mot de passe de départ doit être remplacé à la première connexion.
-Mot de passe oublié : `docker compose exec deja-vu php bin/compte.php`.
+
+Le compte `laugh` administre le site : depuis son menu, « Administration » crée les liens d’invitation,
+répare un mot de passe oublié et supprime un compte ou une photo. Si c’est son propre mot de passe qui
+est perdu : `docker compose exec deja-vu php bin/compte.php`.
 
 ## Sauvegardes
 
@@ -49,4 +53,5 @@ Ensuite, chaque commit poussé sur `main` est mis en ligne en une à deux minute
 
 Sous Windows, `powershell -ExecutionPolicy Bypass -File .\auto-push.ps1` envoie les modifications tout seul.
 
-`docker/schema.sql` ne sert qu'à créer une base neuve. Pour modifier une base existante, ajouter la mise à niveau dans `api/bin/migrer.php`, lancé à chaque démarrage du site.
+Les tables sont décrites dans `api/src/schema.sql`. Pour modifier une table existante, ajouter la mise à
+niveau dans `api/bin/migrer.php`, lancé à chaque démarrage du site.

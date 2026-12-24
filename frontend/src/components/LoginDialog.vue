@@ -32,6 +32,7 @@ async function submit() {
         Mot de passe
         <input v-model="form.motDePasse" name="motDePasse" type="password" class="input mt-1 text-base" required autocomplete="current-password">
       </label>
+      <p class="text-sm text-muted">Pas de compte ? L’inscription se fait avec un lien d’invitation.</p>
       <p class="error" role="alert">{{ error }}</p>
       <div class="flex justify-end gap-2">
         <button type="button" class="btn" @click="emit('close')">Annuler</button>
