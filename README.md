@@ -13,7 +13,17 @@ et un mot de passe de départ pour le compte `laugh`.
 Le site est sur http://localhost:4321. Le mot de passe de départ doit être remplacé à la première connexion.
 Mot de passe oublié : `docker compose exec deja-vu php bin/compte.php`.
 
-## Sauvegarder la base
+## Sauvegardes
+
+Sur le serveur, la base est copiée chaque jour et avant chaque mise à jour dans `/var/backups/dejavu`
+(deux semaines gardées). Si le serveur disparaît, ces copies aussi : en télécharger une de temps en temps.
+
+Restaurer (remplace le contenu actuel de la base) :
+
+    cd /opt/dejavu
+    gunzip -c /var/backups/dejavu/NOM.sql.gz | sudo docker compose exec -T db sh -c 'mariadb -u dejavu -p"$MARIADB_PASSWORD" dejavu'
+
+Sur le PC :
 
     docker compose exec db sh -c 'mariadb-dump -u dejavu -p$MARIADB_PASSWORD dejavu > /tmp/sauvegarde.sql'
     docker compose cp db:/tmp/sauvegarde.sql sauvegarde.sql
