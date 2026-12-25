@@ -1,7 +1,7 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { api } from '../api.js'
-import { go, route } from '../router.js'
+import { go, profileUrl, route } from '../router.js'
 import { refreshSession, session } from '../store.js'
 
 // Le code arrive après « # » dans le lien : il n'apparaît pas dans les journaux du serveur.
@@ -30,7 +30,7 @@ async function submit() {
 
     <div v-if="session.moi" class="grid justify-items-start gap-4">
       <p class="text-muted">Tu es déjà connecté avec le compte {{ session.moi.pseudo }}.</p>
-      <a href="/" class="btn">Voir ma liste</a>
+      <a :href="profileUrl(session.moi.pseudo)" class="btn">Voir ma liste</a>
     </div>
 
     <form v-else method="post" class="grid gap-4" @submit.prevent="submit">

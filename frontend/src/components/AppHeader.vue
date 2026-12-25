@@ -12,7 +12,8 @@ const menu = ref()
 function add() {
   ui.add = true
   // L'ajout se fait toujours sur sa propre liste.
-  if (route.path !== '/' && route.path !== profileUrl(session.moi.pseudo)) go('/')
+  const mine = profileUrl(session.moi.pseudo)
+  if (route.path !== mine) go(mine)
 }
 </script>
 

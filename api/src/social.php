@@ -187,3 +187,37 @@ function inscrire(string $code, string $pseudo, string $motDePasse): array|strin
         throw $erreur;
     }
 }
+
+// ---- Page d'accueil ----
+
+/** Vrai si aucun blocage, dans un sens ou l'autre, entre le membre « u » et celui passé deux fois. */
+const SANS_BLOCAGE = "NOT EXISTS (SELECT 1 FROM liens b WHERE b.etat = 'bloque'
+    AND ((b.de = ? AND b.vers = u.id) OR (b.de = u.id AND b.vers = ?)))";
+
+/** Derniers ajouts des listes publiques, ou de celles des amis de $moi. */
+function derniersAjouts(int $moi, bool $amis, int $combien): array
+{
+    $qui = $amis
+        ? "u.visibility <> 'prive' AND EXISTS (SELECT 1 FROM liens l WHERE l.etat = 'ami'
+            AND ((l.de = ? AND l.vers = u.id) OR (l.de = u.id AND l.vers = ?)))"
+        : "u.visibility = 'public'";
+    $requete = db()->prepare('SELECT i.id, i.title, i.type, i.stars, i.versions, i.seasons, i.image, i.added, u.pseudo
+        FROM items i JOIN users u ON u.id = i.user_id
+        WHERE ' . $qui . ' AND ' . SANS_BLOCAGE . ' ORDER BY i.added DESC LIMIT ' . $combien);
+    $requete->execute($amis ? [$moi, $moi, $moi, $moi] : [$moi, $moi]);
+    return array_map(lireFiche(...), $requete->fetchAll());
+}
+
+/** Les listes publiques qui ont au moins un titre, sauf la sienne. */
+function listesPubliques(int $moi): array
+{
+    $requete = db()->prepare("SELECT u.pseudo, u.photo, COUNT(*) AS fiches, MAX(i.added) AS dernier
+        FROM users u JOIN items i ON i.user_id = u.id
+        WHERE u.visibility = 'public' AND u.id <> ? AND " . SANS_BLOCAGE . '
+        GROUP BY u.id ORDER BY dernier DESC LIMIT 12');
+    $requete->execute([$moi, $moi, $moi]);
+    return array_map(
+        fn (array $m) => ['pseudo' => $m['pseudo'], 'photo' => $m['photo'], 'fiches' => $m['fiches']],
+        $requete->fetchAll(),
+    );
+}

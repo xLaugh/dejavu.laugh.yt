@@ -48,6 +48,22 @@
   .logo-left { animation: logo-left 0.9s var(--ease-out) 0.2s both; }
   .logo-right { animation: logo-right 0.9s var(--ease-out) 0.2s both; }
 
+  /* Accueil : les affiches partent empilées et s'ouvrent en éventail. */
+  .fan { position: relative; width: 100%; max-width: 34rem; margin-inline: auto; aspect-ratio: 4 / 3; }
+  .fan img {
+    position: absolute;
+    top: 12%;
+    left: 34%;
+    width: 32%;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 2px solid var(--color-bg);
+    transform-origin: 50% 100%;
+    transform: translate(calc(var(--place) * 32%), calc(var(--place) * var(--place) * 3%)) rotate(calc(var(--place) * 6deg));
+    animation: fan-open 0.9s var(--ease-out) 0.2s backwards;
+  }
+
   /* Menu du compte, sous la barre du haut. */
   .menu { @apply fixed inset-auto top-16 right-[clamp(16px,4vw,48px)] m-0 w-56 rounded bg-raised p-2 text-fg; }
   .menu:popover-open { display: grid; animation: dialog-in 0.2s var(--ease-out); }
@@ -97,6 +113,7 @@
 @keyframes echo-right { from { transform: translate(0.3em, -0.06em); opacity: 0.6; } to { transform: none; opacity: 0; } }
 @keyframes logo-left { from { transform: translateX(-9px); opacity: 0; } }
 @keyframes logo-right { from { transform: translateX(9px); opacity: 0; } }
+@keyframes fan-open { from { transform: none; } }
 @keyframes ring-out { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.7); opacity: 0; } }
 @keyframes pop { from { transform: scale(0.6); opacity: 0; } }
 @keyframes rise { from { transform: translateY(28px); opacity: 0; } }

@@ -20,7 +20,9 @@ Composant `Logo.vue`, icône `public/favicon.svg`. Le mot « Déjà Vu » l’ac
 
 ## Accueil et mouvement
 - Barre noire : logo à gauche, petite recherche au centre, boutons en pilule à droite (Amis, Ajouter, menu).
-- On arrive sur le profil (photo, pseudo, compteurs cliquables), la liste est en dessous.
+- Accueil (`/`) : visiteur, titre « Déjà vu ? » et affiches en éventail, puis derniers ajouts et listes publiques ;
+  membre, derniers ajouts de ses amis puis les siens.
+- Profil (`/u/pseudo`) : photo, pseudo, compteurs cliquables, la liste est en dessous.
 - Signature « déjà vu » : l'image se dédouble puis se rassemble (titres, photo, survol des affiches).
 - Animations sur `transform` et `opacity`, coupées si le système demande moins de mouvement.
 

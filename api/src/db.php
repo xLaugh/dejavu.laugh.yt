@@ -38,7 +38,9 @@ function nettoyerFiche(string $id, array $donnees): ?array
     $versions = is_array($donnees['versions'] ?? null) ? $donnees['versions'] : [];
     // Arrondi à la demi-étoile.
     $etoiles = is_numeric($donnees['stars'] ?? null) ? round((float) $donnees['stars'] * 2) / 2 : 0.0;
-    $ajout = is_numeric($donnees['added'] ?? null) ? (int) $donnees['added'] : (int) (microtime(true) * 1000);
+    // Jamais dans le futur : la fiche resterait en tête de l'accueil.
+    $maintenant = (int) (microtime(true) * 1000);
+    $ajout = is_numeric($donnees['added'] ?? null) ? min((int) $donnees['added'], $maintenant) : $maintenant;
 
     // Saisons regardées : numéros de 1 à 99, sans doublon. Un film n'en a pas.
     $saisons = [];
@@ -101,14 +103,16 @@ function fichesDe(int $membre): array
     $requete = db()->prepare('SELECT id, title, type, stars, versions, seasons, image, added
         FROM items WHERE user_id = ? ORDER BY added DESC');
     $requete->execute([$membre]);
-    return array_map(
-        // MariaDB rend les décimaux en texte.
-        fn (array $f) => [
-            ...$f,
-            'stars' => (float) $f['stars'],
-            'versions' => $f['versions'] === '' ? [] : explode(',', $f['versions']),
-            'seasons' => $f['seasons'] === '' ? [] : array_map(intval(...), explode(',', $f['seasons'])),
-        ],
-        $requete->fetchAll(),
-    );
+    return array_map(lireFiche(...), $requete->fetchAll());
+}
+
+/** Une fiche telle qu'elle sort de la base, remise en forme. MariaDB rend les décimaux en texte. */
+function lireFiche(array $f): array
+{
+    return [
+        ...$f,
+        'stars' => (float) $f['stars'],
+        'versions' => $f['versions'] === '' ? [] : explode(',', $f['versions']),
+        'seasons' => $f['seasons'] === '' ? [] : array_map(intval(...), explode(',', $f['seasons'])),
+    ];
 }

@@ -8,6 +8,7 @@ import LoginDialog from './components/LoginDialog.vue'
 import PasswordDialog from './components/PasswordDialog.vue'
 import AdminPage from './views/AdminPage.vue'
 import FriendsPage from './views/FriendsPage.vue'
+import HomePage from './views/HomePage.vue'
 import PrivacyPage from './views/PrivacyPage.vue'
 import ProfilePage from './views/ProfilePage.vue'
 import RegisterPage from './views/RegisterPage.vue'
@@ -29,7 +30,7 @@ const profile = computed(() => {
     return match[1]
   }
 })
-const view = computed(() => PRIVATE[path.value] ?? PUBLIC[path.value] ?? ProfilePage)
+const view = computed(() => PRIVATE[path.value] ?? PUBLIC[path.value] ?? (profile.value ? ProfilePage : HomePage))
 const needsLogin = computed(() => path.value in PRIVATE && !session.moi)
 
 // La recherche filtre la liste affichée : elle ne suit pas d'une page à l'autre.

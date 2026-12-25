@@ -228,6 +228,31 @@ test('comptes, visibilité, amis et administration', async (t) => {
   assert.strictEqual((await (await agir(alice, 'bob', 'demander')).json()).relation, 'ami')
   assert.strictEqual((await (await agir(bob, 'alice', 'retirer')).json()).relation, 'aucune')
 
+  // Accueil : un visiteur ne voit que le public, un membre voit en plus ses amis.
+  const accueil = async (cookie) => {
+    const a = await lire('/api/accueil', cookie)
+    const qui = (fiches) => [...new Set(fiches.map((f) => f.pseudo))].sort()
+    return { recents: qui(a.recents), amis: qui(a.chezLesAmis), listes: a.listes.map((l) => l.pseudo).sort() }
+  }
+  await regler('amis')
+  assert.deepStrictEqual(await accueil(), { recents: ['laugh'], amis: [], listes: ['laugh'] })
+  assert.deepStrictEqual(await accueil(bob), { recents: [], amis: [], listes: ['laugh'] })
+  await agir(bob, 'alice', 'demander')
+  assert.deepStrictEqual((await accueil(bob)).amis, [])
+  await agir(alice, 'bob', 'accepter')
+  assert.deepStrictEqual(await accueil(bob), { recents: [], amis: ['alice'], listes: ['laugh'] })
+  await regler('prive')
+  assert.deepStrictEqual((await accueil(bob)).amis, [])
+  await regler('public')
+  assert.deepStrictEqual(await accueil(), { recents: ['alice', 'laugh'], amis: [], listes: ['alice', 'laugh'] })
+  await agir(alice, 'bob', 'bloquer')
+  assert.deepStrictEqual(await accueil(bob), { recents: [], amis: [], listes: ['laugh'] })
+  await agir(alice, 'bob', 'debloquer')
+  // Une date dans le futur est ramenée à maintenant.
+  const futur = await (await appel('PUT', '/api/items/futur', { ...fiche, added: 9e15 }, alice)).json()
+  assert.ok(futur.added <= Date.now() + 1000)
+  await appel('DELETE', '/api/items/futur', null, alice)
+
   // Administration.
   const tableau = await lire('/api/admin', admin)
   assert.deepStrictEqual(tableau.membres.map((m) => [m.pseudo, m.fiches, m.admin]), [['laugh', 1, true], ['alice', 1, false], ['bob', 0, false]])

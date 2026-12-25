@@ -20,6 +20,7 @@ import { session } from '../store.js'
     <h3>Qui voit quoi</h3>
     <ul>
       <li>Ta liste suit le réglage choisi dans les paramètres : publique, amis ou privée.</li>
+      <li>Si ta liste est publique, ton pseudo, ta photo et tes derniers ajouts apparaissent sur la page d’accueil.</li>
       <li>Ton pseudo et ta photo sont visibles des membres connectés.</li>
       <li>L’administrateur du site voit les pseudos, photos et le nombre de titres, et peut retirer une photo ou supprimer un compte. Il gère aussi la base de données du serveur.</li>
     </ul>

@@ -106,6 +106,25 @@ $app->get('/api/page', function (Request $requete, Response $reponse) {
     ]);
 });
 
+// ---- Accueil ----
+
+$app->get('/api/accueil', function (Request $requete, Response $reponse) {
+    creerCompteInitial();
+    $moi = moi();
+    // 0 : aucun membre, pour un visiteur.
+    $id = $moi['id'] ?? 0;
+    $nombreAmis = $moi === null ? 0 : count(mesAmis($id)['amis']);
+    return json($reponse, [
+        'moi' => resume($moi),
+        'amis' => $nombreAmis,
+        'chezLesAmis' => $moi === null ? [] : derniersAjouts($id, true, 12),
+        'miens' => $moi === null ? [] : array_slice(fichesDe($id), 0, 6),
+        // Un visiteur découvre le site par les listes publiques.
+        'recents' => $moi === null ? derniersAjouts($id, false, 12) : [],
+        'listes' => listesPubliques($id),
+    ]);
+});
+
 // ---- Comptes ----
 
 $app->post('/api/connexion', function (Request $requete, Response $reponse) {

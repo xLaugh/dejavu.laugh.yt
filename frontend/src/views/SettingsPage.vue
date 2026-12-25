@@ -6,7 +6,7 @@ import { refreshSession, session } from '../store.js'
 import PasswordDialog from '../components/PasswordDialog.vue'
 
 const CHOICES = [
-  ['public', 'Public', 'Tout le monde voit ta liste, même sans compte.'],
+  ['public', 'Public', 'Tout le monde voit ta liste, même sans compte. Tes ajouts apparaissent sur la page d’accueil.'],
   ['amis', 'Amis', 'Seuls tes amis la voient.'],
   ['prive', 'Privé', 'Toi seul la vois.'],
 ]

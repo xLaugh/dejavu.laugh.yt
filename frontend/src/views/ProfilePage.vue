@@ -7,8 +7,7 @@ import PosterCard from '../components/PosterCard.vue'
 import ProfileHeader from '../components/ProfileHeader.vue'
 import { vReveal } from '../reveal.js'
 
-// pseudo vide : sa propre liste, ou celle de l'administrateur pour un visiteur.
-const props = defineProps({ pseudo: { type: String, default: '' } })
+const props = defineProps({ pseudo: { type: String, required: true } })
 
 const TABS = [['', 'Tout'], ['anime', 'Animes'], ['serie', 'Séries'], ['film', 'Films']]
 
@@ -57,7 +56,7 @@ async function load() {
   // Pas de rechargement pendant une saisie.
   if (editing.value !== undefined) return
   try {
-    const data = await api('GET', '/page' + (props.pseudo ? '?u=' + encodeURIComponent(props.pseudo) : ''))
+    const data = await api('GET', '/page?u=' + encodeURIComponent(props.pseudo))
     Object.assign(page, { profil: data.profil, items: data.items })
     session.moi = data.moi
     loaded.value = true
