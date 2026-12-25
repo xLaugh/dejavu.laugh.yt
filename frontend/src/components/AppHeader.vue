@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import { askInstall, install } from '../install.js'
 import { go, profileUrl, route } from '../router.js'
 import { session, ui } from '../store.js'
 import EchoText from './EchoText.vue'
@@ -56,6 +57,7 @@ function add() {
           <a :href="profileUrl(session.moi.pseudo)">Mon profil</a>
           <a href="/parametres">Paramètres</a>
           <a v-if="session.moi.admin" href="/admin">Administration</a>
+          <button v-if="install.available" type="button" @click="askInstall">Installer l’application</button>
           <button type="button" @click="emit('logout')">Se déconnecter</button>
         </nav>
       </template>

@@ -17,6 +17,11 @@ Le compte `laugh` administre le site : depuis son menu, « Administration » cr�
 répare un mot de passe oublié et supprime un compte ou une photo. Si c’est son propre mot de passe qui
 est perdu : `docker compose exec deja-vu php bin/compte.php`.
 
+## Application sur le téléphone
+
+Sur Android, ouvrir le site dans Chrome puis « Installer l’application » (bouton de l’accueil ou menu).
+Sur iPhone : Safari, bouton Partager, « Sur l’écran d’accueil ». L’installation demande le site en HTTPS.
+
 ## Sauvegardes
 
 Sur le serveur, la base est copiée chaque jour et avant chaque mise à jour dans `/var/backups/dejavu`

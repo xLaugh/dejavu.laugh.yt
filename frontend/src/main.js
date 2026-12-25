@@ -6,3 +6,5 @@ import './style.css'
 history.scrollRestoration = 'manual'
 
 createApp(App).mount('#app')
+
+if (import.meta.env.PROD) navigator.serviceWorker?.register('/sw.js')

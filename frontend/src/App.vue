@@ -1,9 +1,11 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import { api } from './api.js'
+import { install } from './install.js'
 import { followLinks, go, route } from './router.js'
 import { refreshSession, session, ui } from './store.js'
 import AppHeader from './components/AppHeader.vue'
+import InstallDialog from './components/InstallDialog.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import PasswordDialog from './components/PasswordDialog.vue'
 import AdminPage from './views/AdminPage.vue'
@@ -85,5 +87,6 @@ onUnmounted(() => document.removeEventListener('click', followLinks))
   </footer>
 
   <LoginDialog v-if="session.loginOpen" @close="session.loginOpen = false" @connected="connected" />
+  <InstallDialog v-if="install.help" />
   <PasswordDialog v-if="session.moi?.aChanger" forced @changed="start" @logout="logout" />
 </template>

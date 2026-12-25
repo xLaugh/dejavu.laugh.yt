@@ -101,6 +101,18 @@ test('comptes, visibilité, amis et administration', async (t) => {
       assert.match(await reponse.text(), /id="app"/)
     }
   }
+  // Application installable : fiche, icônes et service worker.
+  const fiche_app = await appel('GET', '/manifest.webmanifest')
+  assert.match(fiche_app.headers.get('content-type'), /application\/manifest\+json/)
+  const manifeste = await fiche_app.json()
+  assert.strictEqual(manifeste.display, 'standalone')
+  for (const url of ['/manifest.webmanifest', ...manifeste.icons.map((i) => i.src)]) {
+    assert.strictEqual((await visite(url, 'Mozilla/5.0 (compatible; Googlebot/2.1)')).status, 200, url)
+  }
+  for (const url of ['/', '/u/laugh', '/sw.js']) {
+    assert.strictEqual((await appel('GET', url)).headers.get('cache-control'), 'no-cache', url)
+  }
+
   for (const url of ['/src/db.php', '/src/schema.sql', '/.env', '/%2e%2e/src/db.php', '/vendor/autoload.php']) {
     assert.notStrictEqual(await statut('GET', url), 200, url)
   }

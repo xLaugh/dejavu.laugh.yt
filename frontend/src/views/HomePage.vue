@@ -1,6 +1,7 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { api } from '../api.js'
+import { askInstall, install } from '../install.js'
 import { go, profileUrl } from '../router.js'
 import { session, ui } from '../store.js'
 import Avatar from '../components/Avatar.vue'
@@ -34,7 +35,13 @@ function add() {
   go(profileUrl(me.value.pseudo))
 }
 
-onMounted(load)
+// L'application reste ouverte en arrière-plan : on recharge quand on y revient.
+const onVisible = () => !document.hidden && load()
+onMounted(() => {
+  document.addEventListener('visibilitychange', onVisible)
+  load()
+})
+onUnmounted(() => document.removeEventListener('visibilitychange', onVisible))
 </script>
 
 <template>
@@ -57,6 +64,7 @@ onMounted(load)
           <button v-else-if="home.listes.length" type="button" class="btn" @click="lists.scrollIntoView()">Voir les listes</button>
         </div>
         <p class="mt-4 text-sm text-muted">L’inscription se fait avec un lien d’invitation.</p>
+        <button v-if="install.available" type="button" class="btn mt-4" @click="askInstall">Installer l’application</button>
       </div>
       <div v-if="fan.length" class="fan" aria-hidden="true">
         <img v-for="{ item, place } in fan" :key="item.pseudo + item.id" :src="item.image" alt="" :style="{ '--place': place, zIndex: 3 - Math.abs(place) }">
@@ -71,6 +79,7 @@ onMounted(load)
       <div class="rise mt-6 flex flex-wrap gap-3 [animation-delay:120ms]">
         <a :href="profileUrl(me.pseudo)" class="btn btn-primary">Ma liste</a>
         <button type="button" class="btn" @click="add">+ Ajouter un titre</button>
+        <button v-if="install.available" type="button" class="btn" @click="askInstall">Installer l’application</button>
         <a v-if="me.demandes" href="/amis" class="btn border-accent">
           {{ me.demandes }} demande{{ me.demandes > 1 ? 's' : '' }} d’ami
         </a>
